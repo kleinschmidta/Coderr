@@ -24,4 +24,5 @@ urlpatterns = [
     path('api/offerdetails/', include('offers_app.api.detail_urls')),
     path('api/orders/', include('orders_app.api.urls')),
     path('api/', include('orders_app.api.count_urls')),
+    path('api/reviews/', include('reviews_app.api.urls')),
 ]

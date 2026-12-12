@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -388,3 +389,37 @@ class ReviewDeleteApiTests(ReviewApiBaseTestCase):
         response = self.client.delete(f"{self.url}99999/")
 
         self.assertEqual(response.status_code, 404)
+
+
+class ReviewAdminTests(ReviewApiBaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.admin = get_user_model().objects.create_superuser(
+            username="admin", email="admin@example.com",
+            password="safe-password", type="business")
+        self.review = self.create_review(self.customer, self.business)
+        self.client.force_login(self.admin)
+
+    def test_changelist_is_reachable(self):
+        response = self.client.get(
+            reverse("admin:reviews_app_review_changelist"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_changelist_can_be_filtered_by_rating(self):
+        response = self.client.get(
+            reverse("admin:reviews_app_review_changelist"),
+            {"rating__exact": "4"})
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_add_page_is_reachable(self):
+        response = self.client.get(reverse("admin:reviews_app_review_add"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_change_page_is_reachable(self):
+        response = self.client.get(reverse(
+            "admin:reviews_app_review_change", args=[self.review.pk]))
+
+        self.assertEqual(response.status_code, 200)

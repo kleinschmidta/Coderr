@@ -1,4 +1,5 @@
 from django.test import TestCase
+from django.urls import reverse
 
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
@@ -201,3 +202,42 @@ class ProfileApiTests(TestCase):
                 response = self.client.get(url)
 
                 self.assertEqual(response.status_code, 401)
+
+
+class CustomUserAdminTests(TestCase):
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser(
+            username="admin", email="admin@example.com",
+            password="safe-password", type="business")
+        self.client.force_login(self.admin)
+
+    def test_changelist_is_reachable(self):
+        response = self.client.get(
+            reverse("admin:auth_app_customuser_changelist"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_changelist_can_be_filtered_by_type(self):
+        response = self.client.get(
+            reverse("admin:auth_app_customuser_changelist"),
+            {"type__exact": "business"})
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_add_page_is_reachable(self):
+        response = self.client.get(reverse("admin:auth_app_customuser_add"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_add_page_contains_type_field(self):
+        response = self.client.get(reverse("admin:auth_app_customuser_add"))
+
+        self.assertContains(response, 'name="type"')
+
+    def test_change_page_contains_profile_fields(self):
+        response = self.client.get(reverse(
+            "admin:auth_app_customuser_change", args=[self.admin.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="location"')
+        self.assertContains(response, 'name="working_hours"')

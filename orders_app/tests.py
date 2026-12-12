@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 from rest_framework.test import APIClient
 
 from offers_app.models import Offer, OfferDetail
@@ -394,4 +395,37 @@ class CompletedOrderCountApiTests(OrderApiBaseTestCase):
 
     def test_business_user_can_query_count(self):
         response = self.get_as(self.other_business, self.business.id)
+        self.assertEqual(response.status_code, 200)
+
+
+class OrderAdminTests(OrderApiBaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.admin = get_user_model().objects.create_superuser(
+            username="admin", email="admin@example.com",
+            password="safe-password", type="business")
+        self.order = self.create_order(self.customer, self.business)
+        self.client.force_login(self.admin)
+
+    def test_changelist_is_reachable(self):
+        response = self.client.get(reverse("admin:orders_app_order_changelist"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_changelist_can_be_filtered_by_status(self):
+        response = self.client.get(
+            reverse("admin:orders_app_order_changelist"),
+            {"status__exact": "completed"})
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_add_page_is_reachable(self):
+        response = self.client.get(reverse("admin:orders_app_order_add"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_change_page_is_reachable(self):
+        response = self.client.get(reverse(
+            "admin:orders_app_order_change", args=[self.order.pk]))
+
         self.assertEqual(response.status_code, 200)

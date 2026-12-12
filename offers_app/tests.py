@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 from rest_framework.test import APIClient
 
 from offers_app.models import Offer, OfferDetail
@@ -408,3 +409,33 @@ class OfferDetailRetrieveApiTests(OfferSingleApiBaseTestCase):
             response = method(self.detail_url, {}, format="json")
 
             self.assertEqual(response.status_code, 405)
+
+
+class OfferAdminTests(TestCase):
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser(
+            username="admin", email="admin@example.com",
+            password="safe-password", type="business")
+        self.offer = Offer.objects.create(user=self.admin, title="Grafikdesign")
+        OfferDetail.objects.create(
+            offer=self.offer, title="Basic", revisions=2,
+            delivery_time_in_days=5, price=100, features=["Logo"],
+            offer_type="basic")
+        self.client.force_login(self.admin)
+
+    def test_changelist_is_reachable(self):
+        response = self.client.get(reverse("admin:offers_app_offer_changelist"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_add_page_is_reachable(self):
+        response = self.client.get(reverse("admin:offers_app_offer_add"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_change_page_shows_details_inline(self):
+        response = self.client.get(reverse(
+            "admin:offers_app_offer_change", args=[self.offer.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="details-0-price"')

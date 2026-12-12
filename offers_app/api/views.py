@@ -1,14 +1,14 @@
-from django.db.models import Q, Min
-from rest_framework import status
-from rest_framework.generics import RetrieveAPIView, RetrieveUpdateDestroyAPIView
-from rest_framework.pagination import PageNumberPagination
+from django.db.models import Min, Q
+from rest_framework.generics import (
+    ListCreateAPIView,
+    RetrieveAPIView,
+    RetrieveUpdateDestroyAPIView,
+)
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.response import Response
-from rest_framework.views import APIView
 
-from auth_app.models import CustomUser
 from offers_app.models import Offer, OfferDetail
-from .permissions import IsOfferOwnerOrReadOnly
+from .pagination import OfferPagination
+from .permissions import IsBusinessUser, IsOfferOwnerOrReadOnly
 from .serializers import (
     OfferCreateSerializer,
     OfferDetailSerializer,
@@ -19,67 +19,57 @@ from .serializers import (
 )
 
 
-class OfferListView(APIView):
-    permission_classes = [IsAuthenticated]
+class OfferListCreateView(ListCreateAPIView):
+    """List offers with filters, ordering and pagination; create offers."""
 
-    def get(self, request):
-        filter_serializer = OfferListFilterSerializer(data=request.query_params)
-        filter_serializer.is_valid(raise_exception=True)
-        validated = filter_serializer.validated_data
+    pagination_class = OfferPagination
 
-        queryset = Offer.objects.select_related("user").prefetch_related("details")
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsAuthenticated(), IsBusinessUser()]
+        return [IsAuthenticated()]
 
-        if validated.get("creator_id"):
-            queryset = queryset.filter(user_id=validated["creator_id"]).distinct()
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return OfferCreateSerializer
+        return OfferListSerializer
 
-        if validated.get("min_price"):
-            queryset = queryset.filter(details__price__gte=validated["min_price"]).distinct()
+    def get_queryset(self):
+        params = self.get_filter_params()
+        queryset = Offer.objects.select_related("user").prefetch_related(
+            "details")
+        queryset = self.apply_search(self.apply_filters(queryset, params),
+                                     params.get("search"))
+        ordering = params.get("ordering") or "-updated_at"
+        return self.apply_ordering(queryset, ordering)
 
-        if validated.get("max_delivery_time"):
-            queryset = queryset.filter(details__delivery_time_in_days__lte=validated["max_delivery_time"]).distinct()
-
-        if validated.get("search"):
-            queryset = queryset.filter(Q(title__icontains=validated["search"]) | Q(description__icontains=validated["search"]))
-
-        ordering = validated.get("ordering") or "-updated_at"
-        if ordering in {"min_price", "-min_price"}:
-            queryset = queryset.annotate(min_price=Min("details__price")).order_by(ordering)
-        else:
-            queryset = queryset.order_by(ordering)
-
-        paginator = PageNumberPagination()
-        page_size = validated.get("page_size")
-        if page_size:
-            paginator.page_size = page_size
-
-        page = paginator.paginate_queryset(queryset, request, view=self)
-
-        if page is not None:
-            serializer = OfferListSerializer(page, many=True)
-            return paginator.get_paginated_response(serializer.data)
-
-        serializer = OfferListSerializer(queryset, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
-
-
-class OfferCreateView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        if request.user.type != CustomUser.UserType.BUSINESS:
-            return Response(status=status.HTTP_403_FORBIDDEN)
-
-        serializer = OfferCreateSerializer(
-            data=request.data,
-            context={"request": request},
-        )
+    def get_filter_params(self):
+        serializer = OfferListFilterSerializer(data=self.request.query_params)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return serializer.validated_data
 
+    def apply_filters(self, queryset, params):
+        if params.get("creator_id"):
+            queryset = queryset.filter(user_id=params["creator_id"])
+        if params.get("min_price"):
+            queryset = queryset.filter(
+                details__price__gte=params["min_price"])
+        max_days = params.get("max_delivery_time")
+        if max_days:
+            queryset = queryset.filter(
+                details__delivery_time_in_days__lte=max_days)
+        return queryset.distinct()
 
-class OfferListCreateView(OfferListView, OfferCreateView):
-    pass
+    def apply_search(self, queryset, search):
+        if not search:
+            return queryset
+        return queryset.filter(
+            Q(title__icontains=search) | Q(description__icontains=search))
+
+    def apply_ordering(self, queryset, ordering):
+        if ordering in {"min_price", "-min_price"}:
+            queryset = queryset.annotate(min_price=Min("details__price"))
+        return queryset.order_by(ordering)
 
 
 class OfferRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):

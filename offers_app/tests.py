@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from offers_app.models import Offer, OfferDetail
@@ -167,6 +170,161 @@ class OfferListApiTests(OfferApiBaseTestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+
+
+class OfferListQueryApiTests(OfferApiBaseTestCase):
+    def create_offer(self, title, prices, days=(5, 7, 10), **extra):
+        days_ago = extra.pop("days_ago", 0)
+        offer = Offer.objects.create(
+            user=extra.pop("user", self.business_user), title=title, **extra)
+        for offer_type, price, delivery in zip(
+                ("basic", "standard", "premium"), prices, days):
+            OfferDetail.objects.create(
+                offer=offer, title=offer_type, revisions=1,
+                delivery_time_in_days=delivery, price=price,
+                features=[], offer_type=offer_type)
+        Offer.objects.filter(pk=offer.pk).update(
+            updated_at=timezone.now() - timedelta(days=days_ago))
+        return offer
+
+    def titles(self, response):
+        return [offer["title"] for offer in response.data["results"]]
+
+    def create_three_offers(self):
+        self.create_offer("Mid", (200, 250, 300), days_ago=2)
+        self.create_offer("Cheap", (100, 150, 400), days_ago=1)
+        self.create_offer("Expensive", (300, 350, 500), days_ago=3)
+
+    def test_customer_can_list_offers(self):
+        self.client.force_authenticate(user=self.customer_user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_default_ordering_is_newest_updated_first(self):
+        self.create_three_offers()
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(self.titles(response), ["Cheap", "Mid", "Expensive"])
+
+    def test_blank_ordering_uses_default_ordering(self):
+        self.create_three_offers()
+
+        response = self.client.get(self.url, {"ordering": ""})
+
+        self.assertEqual(self.titles(response), ["Cheap", "Mid", "Expensive"])
+
+    def test_ordering_by_updated_at_ascending(self):
+        self.create_three_offers()
+
+        response = self.client.get(self.url, {"ordering": "updated_at"})
+
+        self.assertEqual(self.titles(response), ["Expensive", "Mid", "Cheap"])
+
+    def test_ordering_by_min_price_ascending(self):
+        self.create_three_offers()
+
+        response = self.client.get(self.url, {"ordering": "min_price"})
+
+        self.assertEqual(self.titles(response), ["Cheap", "Mid", "Expensive"])
+
+    def test_ordering_by_min_price_descending(self):
+        self.create_three_offers()
+
+        response = self.client.get(self.url, {"ordering": "-min_price"})
+
+        self.assertEqual(self.titles(response), ["Expensive", "Mid", "Cheap"])
+
+    def test_filter_by_creator_id(self):
+        other = get_user_model().objects.create_user(
+            username="other", password="safe-password", type="business")
+        self.create_offer("Mine", (100, 200, 300))
+        self.create_offer("Foreign", (100, 200, 300), user=other)
+
+        response = self.client.get(self.url, {"creator_id": other.id})
+
+        self.assertEqual(self.titles(response), ["Foreign"])
+
+    def test_filter_by_min_price(self):
+        self.create_offer("Cheap", (50, 80, 90))
+        self.create_offer("Expensive", (100, 200, 300))
+
+        response = self.client.get(self.url, {"min_price": 150})
+
+        self.assertEqual(self.titles(response), ["Expensive"])
+
+    def test_filter_by_max_delivery_time(self):
+        self.create_offer("Fast", (100, 200, 300), days=(3, 5, 7))
+        self.create_offer("Slow", (100, 200, 300), days=(10, 12, 14))
+
+        response = self.client.get(self.url, {"max_delivery_time": 5})
+
+        self.assertEqual(self.titles(response), ["Fast"])
+
+    def test_search_matches_description(self):
+        self.create_offer("A", (1, 2, 3), description="Modern website")
+        self.create_offer("B", (1, 2, 3), description="Logo design")
+
+        response = self.client.get(self.url, {"search": "website"})
+
+        self.assertEqual(self.titles(response), ["A"])
+
+    def test_search_is_case_insensitive(self):
+        self.create_offer("Website Package", (1, 2, 3))
+
+        response = self.client.get(self.url, {"search": "WEBSITE"})
+
+        self.assertEqual(self.titles(response), ["Website Package"])
+
+    def test_offer_with_several_matching_details_appears_once(self):
+        self.create_offer("Only", (100, 200, 300), days=(1, 2, 3))
+
+        response = self.client.get(
+            self.url, {"min_price": 0, "max_delivery_time": 10})
+
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(self.titles(response), ["Only"])
+
+    def test_default_page_size_is_ten(self):
+        for number in range(12):
+            self.create_offer(f"Offer {number}", (1, 2, 3))
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.data["count"], 12)
+        self.assertEqual(len(response.data["results"]), 10)
+        self.assertIsNotNone(response.data["next"])
+
+    def test_page_size_parameter_changes_page_size(self):
+        self.create_three_offers()
+
+        response = self.client.get(self.url, {"page_size": 2, "page": 2})
+
+        self.assertEqual(response.data["count"], 3)
+        self.assertEqual(len(response.data["results"]), 1)
+
+    def test_page_size_zero_returns_400(self):
+        response = self.client.get(self.url, {"page_size": 0})
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_invalid_ordering_returns_400(self):
+        response = self.client.get(self.url, {"ordering": "title"})
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_list_entry_has_documented_fields(self):
+        self.create_offer("Only", (100, 200, 300))
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(set(response.data["results"][0]), {
+            "id", "user", "title", "image", "description", "created_at",
+            "updated_at", "details", "min_price", "min_delivery_time",
+            "user_details",
+        })
 
 
 class OfferSingleApiBaseTestCase(OfferApiBaseTestCase):

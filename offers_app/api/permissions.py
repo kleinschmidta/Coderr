@@ -1,5 +1,10 @@
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
+from orders_app.api.permissions import IsBusinessUser
+
+
+__all__ = ["IsBusinessUser", "IsOfferOwnerOrReadOnly"]
+
 
 class IsOfferOwnerOrReadOnly(BasePermission):
     """Allow write access to an offer only for the user who created it."""

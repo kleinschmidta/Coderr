@@ -105,7 +105,8 @@ class OfferListApiTests(OfferApiBaseTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 1)
         self.assertEqual(len(response.data["results"]), 1)
-        self.assertEqual(response.data["results"][0]["title"], "Grafikdesign-Paket")
+        self.assertEqual(
+            response.data["results"][0]["title"], "Grafikdesign-Paket")
         self.assertEqual(len(response.data["results"][0]["details"]), 3)
 
     def test_offer_list_requires_authentication(self):
@@ -153,7 +154,12 @@ class OfferListApiTests(OfferApiBaseTestCase):
 
         response = self.client.get(
             self.url,
-            {"creator_id": self.business_user.id, "min_price": 200, "search": "Logo", "page_size": 1},
+            {
+                "creator_id": self.business_user.id,
+                "min_price": 200,
+                "search": "Logo",
+                "page_size": 1,
+            },
         )
 
         self.assertEqual(response.status_code, 200)
@@ -166,7 +172,11 @@ class OfferListApiTests(OfferApiBaseTestCase):
     def test_offer_list_rejects_invalid_query_parameters(self):
         response = self.client.get(
             self.url,
-            {"creator_id": "not-an-int", "min_price": "abc", "max_delivery_time": "-1"},
+            {
+                "creator_id": "not-an-int",
+                "min_price": "abc",
+                "max_delivery_time": "-1",
+            },
         )
 
         self.assertEqual(response.status_code, 400)
@@ -332,7 +342,10 @@ class OfferSingleApiBaseTestCase(OfferApiBaseTestCase):
         super().setUp()
         created = self.client.post(self.url, self.payload, format="json").data
         self.offer_id = created["id"]
-        self.detail_ids = {detail["offer_type"]: detail["id"] for detail in created["details"]}
+        self.detail_ids = {
+            detail["offer_type"]: detail["id"]
+            for detail in created["details"]
+        }
         self.single_url = f"{self.url}{self.offer_id}/"
         self.missing_url = f"{self.url}{self.offer_id + 1}/"
 
@@ -370,7 +383,10 @@ class OfferRetrieveApiTests(OfferSingleApiBaseTestCase):
         self.assertCountEqual(
             response.data["details"],
             [
-                {"id": detail_id, "url": f"http://testserver/api/offerdetails/{detail_id}/"}
+                {
+                    "id": detail_id,
+                    "url": f"http://testserver/api/offerdetails/{detail_id}/",
+                }
                 for detail_id in self.detail_ids.values()
             ],
         )
@@ -390,30 +406,38 @@ class OfferRetrieveApiTests(OfferSingleApiBaseTestCase):
 
 class OfferUpdateApiTests(OfferSingleApiBaseTestCase):
     def test_owner_updates_only_given_fields(self):
-        response = self.client.patch(self.single_url, {"title": "Updated"}, format="json")
+        response = self.client.patch(
+            self.single_url, {"title": "Updated"}, format="json")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["title"], "Updated")
-        self.assertEqual(response.data["description"], self.payload["description"])
+        self.assertEqual(
+            response.data["description"], self.payload["description"])
         self.assertEqual(len(response.data["details"]), 3)
 
     def test_update_response_contains_documented_fields(self):
-        response = self.client.patch(self.single_url, {"title": "Updated"}, format="json")
+        response = self.client.patch(
+            self.single_url, {"title": "Updated"}, format="json")
 
         self.assertCountEqual(
             response.data.keys(),
             ["id", "title", "image", "description", "details"],
         )
-        self.assertEqual(response.data["details"][0]["id"], self.detail_ids["basic"])
+        self.assertEqual(
+            response.data["details"][0]["id"], self.detail_ids["basic"])
         self.assertIn("features", response.data["details"][0])
 
     def test_owner_updates_single_detail_by_offer_type(self):
-        changes = {"title": "Basic Updated", "price": 120, "offer_type": "basic"}
+        changes = {
+            "title": "Basic Updated", "price": 120, "offer_type": "basic"}
 
-        response = self.client.patch(self.single_url, {"details": [changes]}, format="json")
+        response = self.client.patch(
+            self.single_url, {"details": [changes]}, format="json")
 
         self.assertEqual(response.status_code, 200)
-        details = {detail["offer_type"]: detail for detail in response.data["details"]}
+        details = {
+            detail["offer_type"]: detail for detail in response.data["details"]
+        }
         self.assertEqual(details["basic"]["id"], self.detail_ids["basic"])
         self.assertEqual(details["basic"]["title"], "Basic Updated")
         self.assertEqual(float(details["basic"]["price"]), 120)
@@ -423,7 +447,8 @@ class OfferUpdateApiTests(OfferSingleApiBaseTestCase):
     def test_detail_price_is_rendered_as_number(self):
         changes = {"price": 120, "offer_type": "basic"}
 
-        response = self.client.patch(self.single_url, {"details": [changes]}, format="json")
+        response = self.client.patch(
+            self.single_url, {"details": [changes]}, format="json")
 
         self.assertEqual(response.json()["details"][0]["price"], 120)
 
@@ -435,7 +460,8 @@ class OfferUpdateApiTests(OfferSingleApiBaseTestCase):
         )
 
         self.assertCountEqual(
-            OfferDetail.objects.filter(offer_id=self.offer_id).values_list("id", flat=True),
+            OfferDetail.objects.filter(
+                offer_id=self.offer_id).values_list("id", flat=True),
             self.detail_ids.values(),
         )
 
@@ -445,12 +471,17 @@ class OfferUpdateApiTests(OfferSingleApiBaseTestCase):
         response = self.client.patch(self.single_url, body, format="json")
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(Offer.objects.get(id=self.offer_id).title, self.payload["title"])
+        self.assertEqual(
+            Offer.objects.get(id=self.offer_id).title, self.payload["title"])
 
     def test_duplicate_offer_type_is_rejected(self):
-        details = [{"price": 120, "offer_type": "basic"}, {"price": 130, "offer_type": "basic"}]
+        details = [
+            {"price": 120, "offer_type": "basic"},
+            {"price": 130, "offer_type": "basic"},
+        ]
 
-        response = self.client.patch(self.single_url, {"details": details}, format="json")
+        response = self.client.patch(
+            self.single_url, {"details": details}, format="json")
 
         self.assertEqual(response.status_code, 400)
 
@@ -472,25 +503,30 @@ class OfferUpdateApiTests(OfferSingleApiBaseTestCase):
     def test_update_requires_authentication(self):
         self.client.force_authenticate(user=None)
 
-        response = self.client.patch(self.single_url, {"title": "Updated"}, format="json")
+        response = self.client.patch(
+            self.single_url, {"title": "Updated"}, format="json")
 
         self.assertEqual(response.status_code, 401)
 
     def test_only_owner_can_update_offer(self):
         self.client.force_authenticate(user=self.customer_user)
 
-        response = self.client.patch(self.single_url, {"title": "Updated"}, format="json")
+        response = self.client.patch(
+            self.single_url, {"title": "Updated"}, format="json")
 
         self.assertEqual(response.status_code, 403)
-        self.assertEqual(Offer.objects.get(id=self.offer_id).title, self.payload["title"])
+        self.assertEqual(
+            Offer.objects.get(id=self.offer_id).title, self.payload["title"])
 
     def test_update_unknown_offer_returns_404(self):
-        response = self.client.patch(self.missing_url, {"title": "Updated"}, format="json")
+        response = self.client.patch(
+            self.missing_url, {"title": "Updated"}, format="json")
 
         self.assertEqual(response.status_code, 404)
 
     def test_put_is_not_allowed(self):
-        response = self.client.put(self.single_url, self.payload, format="json")
+        response = self.client.put(
+            self.single_url, self.payload, format="json")
 
         self.assertEqual(response.status_code, 405)
 
@@ -502,7 +538,8 @@ class OfferDeleteApiTests(OfferSingleApiBaseTestCase):
         self.assertEqual(response.status_code, 204)
         self.assertIsNone(response.data)
         self.assertFalse(Offer.objects.filter(id=self.offer_id).exists())
-        self.assertFalse(OfferDetail.objects.filter(offer_id=self.offer_id).exists())
+        self.assertFalse(
+            OfferDetail.objects.filter(offer_id=self.offer_id).exists())
 
     def test_delete_requires_authentication(self):
         self.client.force_authenticate(user=None)
@@ -529,7 +566,8 @@ class OfferDetailRetrieveApiTests(OfferSingleApiBaseTestCase):
     def setUp(self):
         super().setUp()
         self.detail_url = f"/api/offerdetails/{self.detail_ids['basic']}/"
-        self.missing_detail_url = f"/api/offerdetails/{max(self.detail_ids.values()) + 1}/"
+        missing_id = max(self.detail_ids.values()) + 1
+        self.missing_detail_url = f"/api/offerdetails/{missing_id}/"
 
     def test_authenticated_user_retrieves_offer_detail(self):
         self.client.force_authenticate(user=self.customer_user)
@@ -563,7 +601,8 @@ class OfferDetailRetrieveApiTests(OfferSingleApiBaseTestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_detail_endpoint_is_read_only(self):
-        for method in (self.client.patch, self.client.delete, self.client.post):
+        methods = (self.client.patch, self.client.delete, self.client.post)
+        for method in methods:
             response = method(self.detail_url, {}, format="json")
 
             self.assertEqual(response.status_code, 405)
@@ -574,7 +613,8 @@ class OfferAdminTests(TestCase):
         self.admin = get_user_model().objects.create_superuser(
             username="admin", email="admin@example.com",
             password="safe-password", type="business")
-        self.offer = Offer.objects.create(user=self.admin, title="Grafikdesign")
+        self.offer = Offer.objects.create(
+            user=self.admin, title="Grafikdesign")
         OfferDetail.objects.create(
             offer=self.offer, title="Basic", revisions=2,
             delivery_time_in_days=5, price=100, features=["Logo"],
@@ -582,7 +622,8 @@ class OfferAdminTests(TestCase):
         self.client.force_login(self.admin)
 
     def test_changelist_is_reachable(self):
-        response = self.client.get(reverse("admin:offers_app_offer_changelist"))
+        response = self.client.get(
+            reverse("admin:offers_app_offer_changelist"))
 
         self.assertEqual(response.status_code, 200)
 

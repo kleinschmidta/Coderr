@@ -38,7 +38,8 @@ class OrderUpdateSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         self.check_unknown_fields()
         if "status" not in attrs:
-            raise serializers.ValidationError({"status": "This field is required."})
+            raise serializers.ValidationError(
+                {"status": "This field is required."})
         return attrs
 
     def check_unknown_fields(self):

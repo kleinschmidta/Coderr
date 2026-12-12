@@ -1,7 +1,6 @@
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
-
-from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
 
@@ -164,7 +163,8 @@ class ProfileApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["user"], self.user.id)
         self.assertEqual(response.data["username"], "businessuser")
-        for field in ("first_name", "last_name", "location", "tel", "description", "working_hours"):
+        for field in ("first_name", "last_name", "location", "tel",
+                      "description", "working_hours"):
             self.assertEqual(response.data[field], "")
 
     def test_returns_not_found_for_unknown_profile(self):
@@ -175,7 +175,11 @@ class ProfileApiTests(TestCase):
     def test_updates_own_profile(self):
         response = self.client.patch(
             f"/api/profile/{self.user.id}/",
-            {"first_name": "Max", "location": "Berlin", "email": "max@example.com"},
+            {
+                "first_name": "Max",
+                "location": "Berlin",
+                "email": "max@example.com",
+            },
             format="json",
         )
 
@@ -200,14 +204,17 @@ class ProfileApiTests(TestCase):
         response = self.client.get("/api/profiles/business/")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([profile["user"] for profile in response.data], [self.user.id])
+        self.assertEqual(
+            [profile["user"] for profile in response.data], [self.user.id])
         self.assertEqual(response.data[0]["type"], "business")
 
     def test_lists_only_customer_profiles_on_customer_route(self):
         response = self.client.get("/api/profiles/customer/")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([profile["user"] for profile in response.data], [self.other_user.id])
+        self.assertEqual(
+            [profile["user"] for profile in response.data],
+            [self.other_user.id])
         self.assertEqual(response.data[0]["type"], "customer")
 
     def test_profile_routes_require_authentication(self):

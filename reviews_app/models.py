@@ -4,30 +4,31 @@ from django.db import models
 
 
 class Review(models.Model):
-	business_user = models.ForeignKey(
-		settings.AUTH_USER_MODEL,
-		on_delete=models.CASCADE,
-		related_name="reviews_received",
-	)
-	reviewer = models.ForeignKey(
-		settings.AUTH_USER_MODEL,
-		on_delete=models.CASCADE,
-		related_name="reviews_written",
-	)
-	rating = models.PositiveSmallIntegerField(
-		validators=[MinValueValidator(1), MaxValueValidator(5)],
-	)
-	description = models.TextField(blank=True)
-	created_at = models.DateTimeField(auto_now_add=True)
-	updated_at = models.DateTimeField(auto_now=True)
+    business_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="reviews_received",
+    )
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="reviews_written",
+    )
+    rating = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+    )
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
-	class Meta:
-		constraints = [
-			models.UniqueConstraint(
-				fields=["business_user", "reviewer"],
-				name="unique_review_per_business_and_reviewer",
-			),
-		]
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["business_user", "reviewer"],
+                name="unique_review_per_business_and_reviewer",
+            ),
+        ]
 
-	def __str__(self):
-		return f"Review {self.rating}/5 for {self.business_user_id} by {self.reviewer_id}"
+    def __str__(self):
+        return (f"Review {self.rating}/5 for {self.business_user_id} "
+                f"by {self.reviewer_id}")

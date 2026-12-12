@@ -31,8 +31,9 @@ class ReviewCreateSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         reviewer = self.context["request"].user
+        business_user = attrs["business_user"]
         if Review.objects.filter(
-                reviewer=reviewer, business_user=attrs["business_user"]).exists():
+                reviewer=reviewer, business_user=business_user).exists():
             raise serializers.ValidationError(
                 "You have already reviewed this business user.")
         return attrs

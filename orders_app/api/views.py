@@ -41,7 +41,8 @@ class OrderListCreateView(ListCreateAPIView):
 
     def get_queryset(self):
         user = self.request.user
-        return Order.objects.filter(Q(customer_user=user) | Q(business_user=user))
+        return Order.objects.filter(
+            Q(customer_user=user) | Q(business_user=user))
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -49,7 +50,8 @@ class OrderListCreateView(ListCreateAPIView):
         detail = get_object_or_404(
             OfferDetail, pk=serializer.validated_data["offer_detail_id"])
         order = self.create_order(detail, request.user)
-        return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
+        return Response(
+            OrderSerializer(order).data, status=status.HTTP_201_CREATED)
 
     def create_order(self, detail, customer):
         return Order.objects.create(
@@ -76,7 +78,8 @@ class OrderDetailView(UpdateAPIView, DestroyAPIView):
 
     def update(self, request, *args, **kwargs):
         order = self.get_object()
-        serializer = self.get_serializer(order, data=request.data, partial=True)
+        serializer = self.get_serializer(
+            order, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(OrderSerializer(order).data)

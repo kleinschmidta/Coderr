@@ -27,26 +27,34 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
 class ProfileSerializer(serializers.ModelSerializer):
     user = serializers.IntegerField(source="pk", read_only=True)
-    created_at = serializers.DateTimeField(source="date_joined", read_only=True)
+    created_at = serializers.DateTimeField(
+        source="date_joined", read_only=True)
 
     class Meta:
         model = CustomUser
         fields = (
             "user",
             "username",
-            "first_name", # #
-            "last_name", # #
+            "first_name",
+            "last_name",
             "file",
-            "location", # #
-            "tel", # #
-            "description", # #
-            "working_hours", # #
+            "location",
+            "tel",
+            "description",
+            "working_hours",
             "type",
-            "email", #
+            "email",
             "created_at",
             "uploaded_at",
         )
-        read_only_fields = ("user", "username", "file", "type", "created_at", "uploaded_at")
+        read_only_fields = (
+            "user",
+            "username",
+            "file",
+            "type",
+            "created_at",
+            "uploaded_at",
+        )
 
 
 class BusinessProfileSerializer(ProfileSerializer):

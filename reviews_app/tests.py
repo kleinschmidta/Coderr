@@ -82,8 +82,10 @@ class ReviewListApiTests(ReviewApiBaseTestCase):
         self.assertIsInstance(response.data, list)
 
     def test_list_values_use_user_ids(self):
-        response = self.client.get(self.url, {"reviewer_id": self.customer.id,
-                                              "business_user_id": self.other_business.id})
+        response = self.client.get(self.url, {
+            "reviewer_id": self.customer.id,
+            "business_user_id": self.other_business.id,
+        })
 
         review = response.data[0]
         self.assertEqual(review["business_user"], self.other_business.id)

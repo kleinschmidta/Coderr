@@ -24,7 +24,8 @@ class BaseInfoApiTests(TestCase):
 
     def create_reviews(self, *ratings):
         for rating in ratings:
-            reviewer = self.create_user(f"reviewer{Review.objects.count()}", "customer")
+            username = f"reviewer{Review.objects.count()}"
+            reviewer = self.create_user(username, "customer")
             Review.objects.create(
                 business_user=self.business, reviewer=reviewer, rating=rating)
 

@@ -216,11 +216,15 @@ class OrderUpdateApiTests(OrderApiBaseTestCase):
 
     def patch_as(self, user, data):
         self.client.force_authenticate(user=user)
-        return self.client.patch(f"{self.url}{self.order.id}/", data, format="json")
+        return self.client.patch(
+            f"{self.url}{self.order.id}/", data, format="json")
 
     def test_no_authentication_returns_401(self):
         response = self.client.patch(
-            f"{self.url}{self.order.id}/", {"status": "completed"}, format="json")
+            f"{self.url}{self.order.id}/",
+            {"status": "completed"},
+            format="json",
+        )
         self.assertEqual(response.status_code, 401)
 
     def test_customer_cannot_update_order(self):
@@ -389,7 +393,8 @@ class CompletedOrderCountApiTests(OrderApiBaseTestCase):
 
     def test_ignores_orders_of_other_business(self):
         self.create_order(self.customer, self.business, status="completed")
-        self.create_order(self.customer, self.other_business, status="completed")
+        self.create_order(
+            self.customer, self.other_business, status="completed")
         response = self.get_as(self.customer, self.business.id)
         self.assertEqual(response.data, {"completed_order_count": 1})
 
@@ -408,7 +413,8 @@ class OrderAdminTests(OrderApiBaseTestCase):
         self.client.force_login(self.admin)
 
     def test_changelist_is_reachable(self):
-        response = self.client.get(reverse("admin:orders_app_order_changelist"))
+        response = self.client.get(
+            reverse("admin:orders_app_order_changelist"))
 
         self.assertEqual(response.status_code, 200)
 

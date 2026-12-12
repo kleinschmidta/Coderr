@@ -42,7 +42,8 @@ class ReviewListCreateView(ListCreateAPIView):
 
     def apply_filters(self, queryset, params):
         if "business_user_id" in params:
-            queryset = queryset.filter(business_user_id=params["business_user_id"])
+            queryset = queryset.filter(
+                business_user_id=params["business_user_id"])
         if "reviewer_id" in params:
             queryset = queryset.filter(reviewer_id=params["reviewer_id"])
         return queryset
@@ -51,7 +52,8 @@ class ReviewListCreateView(ListCreateAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         review = serializer.save(reviewer=request.user)
-        return Response(ReviewSerializer(review).data, status=status.HTTP_201_CREATED)
+        return Response(
+            ReviewSerializer(review).data, status=status.HTTP_201_CREATED)
 
 
 class ReviewDetailView(UpdateAPIView, DestroyAPIView):
@@ -62,7 +64,8 @@ class ReviewDetailView(UpdateAPIView, DestroyAPIView):
 
     def update(self, request, *args, **kwargs):
         review = self.get_object()
-        serializer = self.get_serializer(review, data=request.data, partial=True)
+        serializer = self.get_serializer(
+            review, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(ReviewSerializer(review).data)

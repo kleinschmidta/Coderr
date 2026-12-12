@@ -425,3 +425,23 @@ class ReviewAdminTests(ReviewApiBaseTestCase):
             "admin:reviews_app_review_change", args=[self.review.pk]))
 
         self.assertEqual(response.status_code, 200)
+
+
+class ReviewModelTests(ReviewApiBaseTestCase):
+    def test_reviews_are_ordered_newest_updated_first(self):
+        old = self.create_review(self.customer, self.business, days_ago=3)
+        new = self.create_review(
+            self.other_customer, self.business, days_ago=1)
+
+        self.assertEqual(list(Review.objects.all()), [new, old])
+
+    def test_str_contains_rating_and_user_ids(self):
+        review = self.create_review(self.customer, self.business, rating=4)
+
+        self.assertEqual(
+            str(review),
+            f"Review 4/5 for {self.business.id} by {self.customer.id}")
+
+    def test_verbose_names(self):
+        self.assertEqual(Review._meta.verbose_name, "review")
+        self.assertEqual(Review._meta.verbose_name_plural, "reviews")

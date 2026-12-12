@@ -271,3 +271,20 @@ class CustomUserAdminTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'name="location"')
         self.assertContains(response, 'name="working_hours"')
+
+
+class CustomUserModelMetaTests(TestCase):
+    def test_default_ordering_is_by_id(self):
+        self.assertEqual(get_user_model()._meta.ordering, ["id"])
+
+    def test_verbose_names(self):
+        meta = get_user_model()._meta
+
+        self.assertEqual(meta.verbose_name, "user")
+        self.assertEqual(meta.verbose_name_plural, "users")
+
+    def test_str_returns_username(self):
+        user = get_user_model().objects.create_user(
+            username="max", password="safe-password", type="customer")
+
+        self.assertEqual(str(user), "max")

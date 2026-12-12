@@ -337,6 +337,51 @@ class OfferListQueryApiTests(OfferApiBaseTestCase):
         })
 
 
+class OfferModelTests(OfferApiBaseTestCase):
+    def create_offer(self, title, days_ago):
+        offer = Offer.objects.create(user=self.business_user, title=title)
+        Offer.objects.filter(pk=offer.pk).update(
+            updated_at=timezone.now() - timedelta(days=days_ago))
+        return offer
+
+    def create_detail(self, offer, offer_type):
+        return OfferDetail.objects.create(
+            offer=offer, title=offer_type, revisions=1,
+            delivery_time_in_days=5, price=100, features=[],
+            offer_type=offer_type)
+
+    def test_offers_are_ordered_newest_updated_first(self):
+        old = self.create_offer("Old", days_ago=3)
+        new = self.create_offer("New", days_ago=1)
+
+        self.assertEqual(list(Offer.objects.all()), [new, old])
+
+    def test_offer_details_are_ordered_by_id(self):
+        offer = self.create_offer("Offer", days_ago=0)
+        details = [self.create_detail(offer, offer_type)
+                   for offer_type in ("basic", "standard", "premium")]
+
+        self.assertEqual(list(OfferDetail.objects.all()), details)
+
+    def test_offer_detail_str_contains_offer_title_and_type(self):
+        offer = self.create_offer("Grafikdesign", days_ago=0)
+        detail = self.create_detail(offer, "basic")
+
+        self.assertEqual(str(detail), "Grafikdesign (Basic)")
+
+    def test_offer_str_returns_title(self):
+        offer = self.create_offer("Grafikdesign", days_ago=0)
+
+        self.assertEqual(str(offer), "Grafikdesign")
+
+    def test_verbose_names(self):
+        self.assertEqual(Offer._meta.verbose_name, "offer")
+        self.assertEqual(Offer._meta.verbose_name_plural, "offers")
+        self.assertEqual(OfferDetail._meta.verbose_name, "offer detail")
+        self.assertEqual(
+            OfferDetail._meta.verbose_name_plural, "offer details")
+
+
 class OfferSingleApiBaseTestCase(OfferApiBaseTestCase):
     def setUp(self):
         super().setUp()
@@ -638,3 +683,13 @@ class OfferAdminTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'name="details-0-price"')
+
+
+class OfferDetailOrderApiTests(OfferSingleApiBaseTestCase):
+    def test_retrieved_details_keep_creation_order(self):
+        response = self.client.get(self.single_url)
+
+        ids = [detail["id"] for detail in response.data["details"]]
+        self.assertEqual(ids, [self.detail_ids["basic"],
+                               self.detail_ids["standard"],
+                               self.detail_ids["premium"]])

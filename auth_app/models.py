@@ -17,3 +17,8 @@ class CustomUser(AbstractUser):
     working_hours = models.CharField(max_length=255, blank=True)
     file = models.CharField(max_length=255, blank=True)
     uploaded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta(AbstractUser.Meta):
+        verbose_name = "user"
+        verbose_name_plural = "users"
+        ordering = ["id"]

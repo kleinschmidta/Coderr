@@ -14,6 +14,11 @@ class Offer(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        verbose_name = "offer"
+        verbose_name_plural = "offers"
+        ordering = ["-updated_at"]
+
     def __str__(self):
         return self.title
 
@@ -35,3 +40,11 @@ class OfferDetail(models.Model):
     price = models.DecimalField(max_digits=10, decimal_places=2)
     features = models.JSONField(default=list)
     offer_type = models.CharField(max_length=8, choices=OfferType.choices)
+
+    class Meta:
+        verbose_name = "offer detail"
+        verbose_name_plural = "offer details"
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.offer.title} ({self.get_offer_type_display()})"

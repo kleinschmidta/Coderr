@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from offers_app.models import Offer, OfferDetail
@@ -435,3 +438,36 @@ class OrderAdminTests(OrderApiBaseTestCase):
             "admin:orders_app_order_change", args=[self.order.pk]))
 
         self.assertEqual(response.status_code, 200)
+
+
+class OrderModelTests(OrderApiBaseTestCase):
+    def create_dated_order(self, days_ago):
+        order = self.create_order(self.customer, self.business)
+        Order.objects.filter(pk=order.pk).update(
+            created_at=timezone.now() - timedelta(days=days_ago))
+        return order
+
+    def test_orders_are_ordered_newest_created_first(self):
+        old = self.create_dated_order(days_ago=3)
+        new = self.create_dated_order(days_ago=1)
+
+        self.assertEqual(list(Order.objects.all()), [new, old])
+
+    def test_order_list_returns_newest_order_first(self):
+        old = self.create_dated_order(days_ago=3)
+        new = self.create_dated_order(days_ago=1)
+        self.client.force_authenticate(user=self.customer)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(
+            [order["id"] for order in response.data], [new.id, old.id])
+
+    def test_str_contains_title_and_status(self):
+        order = self.create_order(self.customer, self.business)
+
+        self.assertEqual(str(order), "Logo Design (in_progress)")
+
+    def test_verbose_names(self):
+        self.assertEqual(Order._meta.verbose_name, "order")
+        self.assertEqual(Order._meta.verbose_name_plural, "orders")

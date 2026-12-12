@@ -169,3 +169,222 @@ class ReviewListApiTests(ReviewApiBaseTestCase):
         response = self.client.get(self.url, {"ordering": "foo"})
 
         self.assertEqual(response.status_code, 400)
+
+
+class ReviewCreateApiTests(ReviewApiBaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(user=self.customer)
+        self.payload = {
+            "business_user": self.business.id,
+            "rating": 4,
+            "description": "Alles war toll!",
+        }
+
+    def test_no_authentication_returns_401(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.post(self.url, self.payload)
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_business_user_cannot_create_review(self):
+        self.client.force_authenticate(user=self.other_business)
+
+        response = self.client.post(self.url, self.payload)
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_customer_creates_review(self):
+        response = self.client.post(self.url, self.payload)
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Review.objects.count(), 1)
+
+    def test_reviewer_is_set_from_logged_in_user(self):
+        self.payload["reviewer"] = self.other_customer.id
+
+        response = self.client.post(self.url, self.payload)
+
+        self.assertEqual(response.data["reviewer"], self.customer.id)
+
+    def test_response_has_documented_fields(self):
+        response = self.client.post(self.url, self.payload)
+
+        self.assertEqual(set(response.data), {
+            "id", "business_user", "reviewer", "rating",
+            "description", "created_at", "updated_at",
+        })
+
+    def test_description_is_optional(self):
+        del self.payload["description"]
+
+        response = self.client.post(self.url, self.payload)
+
+        self.assertEqual(response.status_code, 201)
+
+    def test_rating_below_one_returns_400(self):
+        self.payload["rating"] = 0
+
+        response = self.client.post(self.url, self.payload)
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_rating_above_five_returns_400(self):
+        self.payload["rating"] = 6
+
+        response = self.client.post(self.url, self.payload)
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_missing_rating_returns_400(self):
+        del self.payload["rating"]
+
+        response = self.client.post(self.url, self.payload)
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_missing_business_user_returns_400(self):
+        del self.payload["business_user"]
+
+        response = self.client.post(self.url, self.payload)
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_unknown_business_user_returns_400(self):
+        self.payload["business_user"] = 99999
+
+        response = self.client.post(self.url, self.payload)
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_customer_as_business_user_returns_400(self):
+        self.payload["business_user"] = self.other_customer.id
+
+        response = self.client.post(self.url, self.payload)
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_second_review_for_same_business_returns_400(self):
+        self.create_review(self.customer, self.business)
+
+        response = self.client.post(self.url, self.payload)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Review.objects.count(), 1)
+
+    def test_other_customer_can_review_same_business(self):
+        self.create_review(self.other_customer, self.business)
+
+        response = self.client.post(self.url, self.payload)
+
+        self.assertEqual(response.status_code, 201)
+
+
+class ReviewUpdateApiTests(ReviewApiBaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.review = self.create_review(self.customer, self.business)
+        self.detail_url = f"{self.url}{self.review.id}/"
+        self.client.force_authenticate(user=self.customer)
+
+    def test_no_authentication_returns_401(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.patch(self.detail_url, {"rating": 5})
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_other_customer_cannot_update_review(self):
+        self.client.force_authenticate(user=self.other_customer)
+
+        response = self.client.patch(self.detail_url, {"rating": 5})
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_business_user_cannot_update_review(self):
+        self.client.force_authenticate(user=self.business)
+
+        response = self.client.patch(self.detail_url, {"rating": 5})
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_creator_updates_rating_and_description(self):
+        response = self.client.patch(self.detail_url, {
+            "rating": 5, "description": "Noch besser als erwartet!"})
+
+        self.assertEqual(response.status_code, 200)
+        self.review.refresh_from_db()
+        self.assertEqual(self.review.rating, 5)
+        self.assertEqual(self.review.description, "Noch besser als erwartet!")
+
+    def test_partial_update_keeps_other_field(self):
+        response = self.client.patch(self.detail_url, {"rating": 2})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["description"], "Sehr professioneller Service.")
+
+    def test_response_has_documented_fields(self):
+        response = self.client.patch(self.detail_url, {"rating": 5})
+
+        self.assertEqual(set(response.data), {
+            "id", "business_user", "reviewer", "rating",
+            "description", "created_at", "updated_at",
+        })
+
+    def test_invalid_rating_returns_400(self):
+        response = self.client.patch(self.detail_url, {"rating": 6})
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_business_user_field_cannot_be_changed(self):
+        response = self.client.patch(
+            self.detail_url, {"business_user": self.other_business.id})
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_reviewer_field_cannot_be_changed(self):
+        response = self.client.patch(
+            self.detail_url, {"reviewer": self.other_customer.id})
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_unknown_id_returns_404(self):
+        response = self.client.patch(f"{self.url}99999/", {"rating": 5})
+
+        self.assertEqual(response.status_code, 404)
+
+
+class ReviewDeleteApiTests(ReviewApiBaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.review = self.create_review(self.customer, self.business)
+        self.detail_url = f"{self.url}{self.review.id}/"
+        self.client.force_authenticate(user=self.customer)
+
+    def test_no_authentication_returns_401(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.delete(self.detail_url)
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_other_customer_cannot_delete_review(self):
+        self.client.force_authenticate(user=self.other_customer)
+
+        response = self.client.delete(self.detail_url)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Review.objects.filter(pk=self.review.pk).exists())
+
+    def test_creator_deletes_review(self):
+        response = self.client.delete(self.detail_url)
+
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Review.objects.filter(pk=self.review.pk).exists())
+
+    def test_unknown_id_returns_404(self):
+        response = self.client.delete(f"{self.url}99999/")
+
+        self.assertEqual(response.status_code, 404)

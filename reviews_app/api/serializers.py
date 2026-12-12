@@ -18,6 +18,39 @@ class ReviewSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class ReviewCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Review
+        fields = ("business_user", "rating", "description")
+
+    def validate_business_user(self, user):
+        if user.type != "business":
+            raise serializers.ValidationError(
+                "Reviews can only be written for business users.")
+        return user
+
+    def validate(self, attrs):
+        reviewer = self.context["request"].user
+        if Review.objects.filter(
+                reviewer=reviewer, business_user=attrs["business_user"]).exists():
+            raise serializers.ValidationError(
+                "You have already reviewed this business user.")
+        return attrs
+
+
+class ReviewUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Review
+        fields = ("rating", "description")
+
+    def validate(self, attrs):
+        unknown = set(self.initial_data) - set(self.fields)
+        if unknown:
+            raise serializers.ValidationError(
+                f"Unzulässige Felder: {', '.join(sorted(unknown))}")
+        return attrs
+
+
 class ReviewListFilterSerializer(serializers.Serializer):
     ORDERING_CHOICES = ("updated_at", "-updated_at", "rating", "-rating")
 

@@ -116,6 +116,29 @@ class LoginApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.data["error"], "Invalid credentials")
 
+    def test_rejects_missing_username(self):
+        response = self.client.post(
+            self.url, {"password": "correct-password"}, format="json")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["error"], "Invalid credentials")
+
+    def test_rejects_missing_password(self):
+        response = self.client.post(
+            self.url, {"username": "loginuser"}, format="json")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["error"], "Invalid credentials")
+
+    def test_returns_user_id_of_logged_in_user(self):
+        response = self.client.post(
+            self.url,
+            {"username": "loginuser", "password": "correct-password"},
+            format="json",
+        )
+
+        self.assertEqual(response.data["user_id"], self.user.id)
+
 
 class ProfileApiTests(TestCase):
     def setUp(self):

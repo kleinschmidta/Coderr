@@ -5,6 +5,8 @@ from offers_app.models import Offer, OfferDetail
 
 
 class OfferDetailSerializer(serializers.ModelSerializer):
+    """Serialize a single offer detail with the price as a number."""
+
     price = serializers.DecimalField(
         max_digits=10, decimal_places=2, coerce_to_string=False)
 
@@ -23,6 +25,8 @@ class OfferDetailSerializer(serializers.ModelSerializer):
 
 
 class OfferCreateSerializer(serializers.ModelSerializer):
+    """Create an offer together with exactly three details."""
+
     details = OfferDetailSerializer(many=True)
 
     class Meta:
@@ -31,12 +35,14 @@ class OfferCreateSerializer(serializers.ModelSerializer):
         read_only_fields = ("id",)
 
     def validate_details(self, details):
+        """Require exactly three details."""
         if len(details) != 3:
             raise serializers.ValidationError(
                 "An offer must contain exactly three details.")
         return details
 
     def create(self, validated_data):
+        """Create the offer for the requesting user and its details."""
         details_data = validated_data.pop("details")
         user = self.context["request"].user
         offer = Offer.objects.create(user=user, **validated_data)
@@ -46,6 +52,8 @@ class OfferCreateSerializer(serializers.ModelSerializer):
 
 
 class OfferListFilterSerializer(serializers.Serializer):
+    """Validate the query parameters of the offer list."""
+
     creator_id = serializers.IntegerField(required=False, min_value=1)
     min_price = serializers.DecimalField(
         required=False, max_digits=10, decimal_places=2, min_value=0)
@@ -60,6 +68,8 @@ class OfferListFilterSerializer(serializers.Serializer):
 
 
 class OfferListSerializer(serializers.ModelSerializer):
+    """Offer list entry with detail links, minimums and creator."""
+
     details = serializers.SerializerMethodField()
     min_price = serializers.SerializerMethodField()
     min_delivery_time = serializers.SerializerMethodField()
@@ -82,20 +92,24 @@ class OfferListSerializer(serializers.ModelSerializer):
         )
 
     def get_details(self, obj):
+        """Return id and relative URL of each detail."""
         return [
             {"id": detail.id, "url": f"/offerdetails/{detail.id}/"}
             for detail in obj.details.all()
         ]
 
     def get_min_price(self, obj):
+        """Return the lowest price of all details."""
         prices = (detail.price for detail in obj.details.all())
         return min(prices, default=None)
 
     def get_min_delivery_time(self, obj):
+        """Return the shortest delivery time of all details."""
         days = (detail.delivery_time_in_days for detail in obj.details.all())
         return min(days, default=None)
 
     def get_user_details(self, obj):
+        """Return name and username of the creator."""
         return {
             "first_name": obj.user.first_name,
             "last_name": obj.user.last_name,
@@ -104,6 +118,8 @@ class OfferListSerializer(serializers.ModelSerializer):
 
 
 class OfferRetrieveSerializer(OfferListSerializer):
+    """Single offer with absolute detail URLs, without creator."""
+
     class Meta(OfferListSerializer.Meta):
         fields = (
             "id",
@@ -119,6 +135,7 @@ class OfferRetrieveSerializer(OfferListSerializer):
         )
 
     def get_details(self, obj):
+        """Return id and absolute URL of each detail."""
         request = self.context["request"]
         return [
             {
@@ -141,6 +158,7 @@ class OfferUpdateSerializer(serializers.ModelSerializer):
         read_only_fields = ("id",)
 
     def validate_details(self, details):
+        """Ensure each detail names a unique, existing offer_type."""
         offer_types = [detail.get("offer_type") for detail in details]
         if None in offer_types:
             raise serializers.ValidationError(
@@ -157,6 +175,7 @@ class OfferUpdateSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        """Update the offer and its matched details in one transaction."""
         details_data = validated_data.pop("details", [])
         instance = super().update(instance, validated_data)
         details = {

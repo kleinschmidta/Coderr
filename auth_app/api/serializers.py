@@ -4,6 +4,8 @@ from ..models import CustomUser
 
 
 class RegistrationSerializer(serializers.ModelSerializer):
+    """Validate registration data and create a new user."""
+
     repeated_password = serializers.CharField(write_only=True)
     type = serializers.ChoiceField(choices=CustomUser.UserType.choices)
 
@@ -13,6 +15,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
         extra_kwargs = {"password": {"write_only": True}}
 
     def validate(self, attrs):
+        """Ensure that password and repeated_password match."""
         if attrs["password"] != attrs["repeated_password"]:
             raise serializers.ValidationError(
                 {"repeated_password": "Passwords do not match."}
@@ -21,11 +24,14 @@ class RegistrationSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
+        """Create the user with a hashed password."""
         validated_data.pop("repeated_password")
         return CustomUser.objects.create_user(**validated_data)
 
 
 class ProfileSerializer(serializers.ModelSerializer):
+    """Full user profile; personal and contact fields are editable."""
+
     user = serializers.IntegerField(source="pk", read_only=True)
     created_at = serializers.DateTimeField(
         source="date_joined", read_only=True)
@@ -58,6 +64,8 @@ class ProfileSerializer(serializers.ModelSerializer):
 
 
 class BusinessProfileSerializer(ProfileSerializer):
+    """Profile fields shown in the business profile list."""
+
     class Meta(ProfileSerializer.Meta):
         fields = (
             "user",
@@ -74,6 +82,8 @@ class BusinessProfileSerializer(ProfileSerializer):
 
 
 class CustomerProfileSerializer(ProfileSerializer):
+    """Profile fields shown in the customer profile list."""
+
     class Meta(ProfileSerializer.Meta):
         fields = (
             "user",

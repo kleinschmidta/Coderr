@@ -30,9 +30,12 @@ def auth_response(user, status_code):
 
 
 class RegistrationView(APIView):
+    """Register a customer or business user and return a token."""
+
     permission_classes = [AllowAny]
 
     def post(self, request):
+        """Create the user and respond with token and user data."""
         serializer = RegistrationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
@@ -40,9 +43,12 @@ class RegistrationView(APIView):
 
 
 class LoginView(APIView):
+    """Log a user in with username and password and return a token."""
+
     permission_classes = [AllowAny]
 
     def post(self, request):
+        """Return the token response or 400 for invalid credentials."""
         user = self.authenticate_user(request)
         if user is None:
             return Response(
@@ -52,6 +58,7 @@ class LoginView(APIView):
         return auth_response(user, status.HTTP_200_OK)
 
     def authenticate_user(self, request):
+        """Return the user, or None if credentials are missing or wrong."""
         username = request.data.get("username")
         password = request.data.get("password")
         if not username or not password:
@@ -60,13 +67,17 @@ class LoginView(APIView):
 
 
 class ProfileView(APIView):
+    """Show any user profile; only the owner may update it."""
+
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
+        """Return the profile of the given user or 404."""
         user = get_object_or_404(CustomUser, pk=pk)
         return Response(ProfileSerializer(user).data)
 
     def patch(self, request, pk):
+        """Partially update the own profile; others get 403."""
         if request.user.pk != pk:
             return Response(status=status.HTTP_403_FORBIDDEN)
 
@@ -78,20 +89,27 @@ class ProfileView(APIView):
 
 
 class ProfileListView(APIView):
+    """Base view listing all profiles of one user type."""
+
     permission_classes = [IsAuthenticated]
     user_type = None
     serializer_class = ProfileSerializer
 
     def get(self, request):
+        """Return all users of user_type ordered by id."""
         users = CustomUser.objects.filter(type=self.user_type).order_by("id")
         return Response(self.serializer_class(users, many=True).data)
 
 
 class BusinessProfilesView(ProfileListView):
+    """List all business profiles."""
+
     user_type = CustomUser.UserType.BUSINESS
     serializer_class = BusinessProfileSerializer
 
 
 class CustomerProfilesView(ProfileListView):
+    """List all customer profiles."""
+
     user_type = CustomUser.UserType.CUSTOMER
     serializer_class = CustomerProfileSerializer

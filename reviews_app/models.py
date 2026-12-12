@@ -4,6 +4,8 @@ from django.db import models
 
 
 class Review(models.Model):
+    """Rating (1-5) of a business user by a customer, one per pair."""
+
     business_user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

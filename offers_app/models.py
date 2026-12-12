@@ -3,6 +3,8 @@ from django.db import models
 
 
 class Offer(models.Model):
+    """Service offer of a business user, sold in three details."""
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -24,6 +26,8 @@ class Offer(models.Model):
 
 
 class OfferDetail(models.Model):
+    """One package (basic, standard or premium) of an offer."""
+
     class OfferType(models.TextChoices):
         BASIC = "basic", "Basic"
         STANDARD = "standard", "Standard"

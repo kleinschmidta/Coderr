@@ -1,12 +1,13 @@
 from django.contrib.auth import authenticate
-from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.authtoken.models import Token
+from rest_framework.generics import ListAPIView, RetrieveUpdateAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ..models import CustomUser
+from .permissions import IsProfileOwnerOrReadOnly
 from .serializers import (
     BusinessProfileSerializer,
     CustomerProfileSerializer,
@@ -66,39 +67,26 @@ class LoginView(APIView):
         return authenticate(request, username=username, password=password)
 
 
-class ProfileView(APIView):
+class ProfileView(RetrieveUpdateAPIView):
     """Show any user profile; only the owner may update it."""
 
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request, pk):
-        """Return the profile of the given user or 404."""
-        user = get_object_or_404(CustomUser, pk=pk)
-        return Response(ProfileSerializer(user).data)
-
-    def patch(self, request, pk):
-        """Partially update the own profile; others get 403."""
-        if request.user.pk != pk:
-            return Response(status=status.HTTP_403_FORBIDDEN)
-
-        user = get_object_or_404(CustomUser, pk=pk)
-        serializer = ProfileSerializer(user, data=request.data, partial=True)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data)
+    queryset = CustomUser.objects.all()
+    serializer_class = ProfileSerializer
+    permission_classes = [IsAuthenticated, IsProfileOwnerOrReadOnly]
+    http_method_names = ["get", "patch", "options"]
 
 
-class ProfileListView(APIView):
+class ProfileListView(ListAPIView):
     """Base view listing all profiles of one user type."""
 
     permission_classes = [IsAuthenticated]
+    pagination_class = None
     user_type = None
     serializer_class = ProfileSerializer
 
-    def get(self, request):
+    def get_queryset(self):
         """Return all users of user_type ordered by id."""
-        users = CustomUser.objects.filter(type=self.user_type).order_by("id")
-        return Response(self.serializer_class(users, many=True).data)
+        return CustomUser.objects.filter(type=self.user_type).order_by("id")
 
 
 class BusinessProfilesView(ProfileListView):

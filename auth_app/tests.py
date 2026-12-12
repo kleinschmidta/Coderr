@@ -139,7 +139,7 @@ class LoginApiTests(TestCase):
         self.assertEqual(response.data["user_id"], self.user.id)
 
 
-class ProfileApiTests(TestCase):
+class ProfileApiBaseTestCase(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.user_model = get_user_model()
@@ -157,6 +157,8 @@ class ProfileApiTests(TestCase):
         )
         self.client.force_authenticate(user=self.user)
 
+
+class ProfileApiTests(ProfileApiBaseTestCase):
     def test_gets_profile_with_empty_strings_for_optional_fields(self):
         response = self.client.get(f"/api/profile/{self.user.id}/")
 
@@ -288,3 +290,75 @@ class CustomUserModelMetaTests(TestCase):
             username="max", password="safe-password", type="customer")
 
         self.assertEqual(str(user), "max")
+
+
+class ProfileBehaviourApiTests(ProfileApiBaseTestCase):
+    def test_user_can_read_foreign_profile(self):
+        response = self.client.get(f"/api/profile/{self.other_user.id}/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["user"], self.other_user.id)
+
+    def test_patch_requires_authentication(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.patch(
+            f"/api/profile/{self.user.id}/", {"first_name": "Max"},
+            format="json")
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_put_is_not_allowed(self):
+        response = self.client.put(
+            f"/api/profile/{self.user.id}/", {"first_name": "Max"},
+            format="json")
+
+        self.assertEqual(response.status_code, 405)
+
+    def test_read_only_fields_are_ignored_on_patch(self):
+        response = self.client.patch(
+            f"/api/profile/{self.user.id}/",
+            {"type": "customer", "username": "renamed"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.type, "business")
+        self.assertEqual(self.user.username, "businessuser")
+
+    def test_patch_response_contains_all_profile_fields(self):
+        response = self.client.patch(
+            f"/api/profile/{self.user.id}/", {"tel": "123"}, format="json")
+
+        self.assertEqual(set(response.data), {
+            "user", "username", "first_name", "last_name", "file",
+            "location", "tel", "description", "working_hours", "type",
+            "email", "created_at", "uploaded_at",
+        })
+
+    def test_profile_lists_are_not_paginated(self):
+        for number in range(11):
+            self.user_model.objects.create_user(
+                username=f"business{number}", password="safe-password",
+                type="business")
+
+        response = self.client.get("/api/profiles/business/")
+
+        self.assertIsInstance(response.data, list)
+        self.assertEqual(len(response.data), 12)
+
+    def test_profile_lists_are_ordered_by_id(self):
+        second = self.user_model.objects.create_user(
+            username="second", password="safe-password", type="business")
+
+        response = self.client.get("/api/profiles/business/")
+
+        self.assertEqual([profile["user"] for profile in response.data],
+                         [self.user.id, second.id])
+
+    def test_patch_unknown_profile_returns_404(self):
+        response = self.client.patch(
+            "/api/profile/99999/", {"first_name": "Max"}, format="json")
+
+        self.assertEqual(response.status_code, 404)

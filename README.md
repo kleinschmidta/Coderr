@@ -97,7 +97,8 @@ Every user has a `type`, chosen at registration: `customer` or `business`.
 
 | Action | Allowed for |
 |---|---|
-| Read profiles, offers, orders, reviews | any authenticated user |
+| List offers | everyone (no token needed) |
+| Read profiles, single offers, orders, reviews | any authenticated user |
 | Update a profile | the profile owner |
 | Create offers | business users |
 | Update / delete an offer | the offer's creator |

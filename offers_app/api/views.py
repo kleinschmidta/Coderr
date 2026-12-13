@@ -4,7 +4,7 @@ from rest_framework.generics import (
     RetrieveAPIView,
     RetrieveUpdateDestroyAPIView,
 )
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from offers_app.models import Offer, OfferDetail
 from .pagination import OfferPagination
@@ -28,7 +28,7 @@ class OfferListCreateView(ListCreateAPIView):
         """Allow only business users to create; anyone may list."""
         if self.request.method == "POST":
             return [IsAuthenticated(), IsBusinessUser()]
-        return [IsAuthenticated()]
+        return [AllowAny()]
 
     def get_serializer_class(self):
         """Use the create serializer for POST, else the list one."""

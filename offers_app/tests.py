@@ -109,12 +109,12 @@ class OfferListApiTests(OfferApiBaseTestCase):
             response.data["results"][0]["title"], "Grafikdesign-Paket")
         self.assertEqual(len(response.data["results"][0]["details"]), 3)
 
-    def test_offer_list_requires_authentication(self):
+    def test_anonymous_user_can_list_offers(self):
         self.client.force_authenticate(user=None)
 
         response = self.client.get(self.url)
 
-        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.status_code, 200)
 
     def test_offer_list_supports_filters_and_pagination(self):
         other_business_user = self.business_user.__class__.objects.create_user(

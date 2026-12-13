@@ -14,7 +14,6 @@ from rest_framework.views import APIView
 from offers_app.models import OfferDetail
 from orders_app.models import Order
 from .permissions import (
-    IsBusinessUser,
     IsCustomerUser,
     IsOrderBusinessUser,
     IsStaffUser,
@@ -84,7 +83,7 @@ class OrderDetailView(UpdateAPIView, DestroyAPIView):
         """Allow only staff to delete and the business user to update."""
         if self.request.method == "DELETE":
             return [IsAuthenticated(), IsStaffUser()]
-        return [IsAuthenticated(), IsBusinessUser(), IsOrderBusinessUser()]
+        return [IsAuthenticated(), IsOrderBusinessUser()]
 
     def update(self, request, *args, **kwargs):
         """Update the status and return the full order."""

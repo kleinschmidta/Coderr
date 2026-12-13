@@ -267,6 +267,12 @@ class OrderUpdateApiTests(OrderApiBaseTestCase):
             f"{self.url}9999/", {"status": "completed"}, format="json")
         self.assertEqual(response.status_code, 404)
 
+    def test_unknown_id_returns_404_for_customer(self):
+        self.client.force_authenticate(user=self.customer)
+        response = self.client.patch(
+            f"{self.url}9999/", {"status": "completed"}, format="json")
+        self.assertEqual(response.status_code, 404)
+
     def test_response_contains_all_order_fields_after_update(self):
         response = self.patch_as(self.business, {"status": "completed"})
         self.assertCountEqual(
